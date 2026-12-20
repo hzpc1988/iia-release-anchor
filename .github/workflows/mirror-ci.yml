@@ -1,0 +1,41 @@
+name: mirror-ci
+
+on:
+  workflow_dispatch:
+    inputs:
+      gitee_ref:
+        description: Gitee branch or commit to clone (public repo)
+        required: true
+        default: main
+        type: string
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - name: Clone public Gitee source at requested ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "${{ inputs.gitee_ref }}" https://gitee.com/rising-of-the-dragon/index-investment-analysis.git repo
+          echo "CLONED_COMMIT=$(git -C repo rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: install dev deps
+        working-directory: repo
+        run: python -m pip install "pytest>=8" "ruff>=0.6" "markdown>=3.4" "tzdata>=2024.1"
+      - name: full local ci gate (compile/version/docs/lock/secrets/full tests)
+        working-directory: repo
+        run: python ci_check.py
+      - name: secret scan
+        working-directory: repo
+        run: python check_no_secret.py
