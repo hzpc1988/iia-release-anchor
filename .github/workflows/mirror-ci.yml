@@ -25,7 +25,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "${{ inputs.gitee_ref }}" https://gitee.com/rising-of-the-dragon/index-investment-analysis.git repo
+          for attempt in 1 2 3 4 5; do
+            rm -rf repo
+            if git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone --depth 1 --branch "${{ inputs.gitee_ref }}" https://gitee.com/rising-of-the-dragon/index-investment-analysis.git repo; then
+              break
+            fi
+            echo "clone attempt $attempt failed; retrying..." >&2
+            sleep $((attempt * 10))
+            if [ "$attempt" = "5" ]; then exit 1; fi
+          done
           echo "CLONED_COMMIT=$(git -C repo rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-python@v5
         with:
